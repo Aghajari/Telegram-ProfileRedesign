@@ -1906,6 +1906,118 @@ public class CallLogActivity extends BaseFragment implements NotificationCenter.
 		presentFragment(fragment);
 	}
 
+	public interface SendCallInviteLinkCallback {
+		void onDone(String link);
+	}
+
+	public static void showInviteViaLinkCallSheet(Context context, String targetUserName, int currentAccount, Theme.ResourcesProvider resourcesProvider, SendCallInviteLinkCallback done) {
+		final BottomSheet.Builder b = new BottomSheet.Builder(context, false, resourcesProvider, Theme.getColor(Theme.key_dialogBackground, resourcesProvider));
+
+		final LinearLayout linearLayout = new LinearLayout(context);
+		linearLayout.setOrientation(LinearLayout.VERTICAL);
+		linearLayout.setPadding(0, 0, 0, dp(8));
+
+		final FrameLayout topView = new FrameLayout(context);
+		topView.setClipChildren(false);
+		topView.setClipToPadding(false);
+		linearLayout.addView(topView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 92, Gravity.CENTER, 0, 0, 0, 0));
+
+		final FrameLayout circle = new FrameLayout(context);
+		ImageView imageView = new ImageView(context);
+		imageView.setScaleType(ImageView.ScaleType.CENTER);
+		imageView.setImageResource(R.drawable.story_link);
+		imageView.setScaleX(2f);
+		imageView.setScaleY(2f);
+		circle.addView(imageView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.CENTER));
+		circle.setBackground(Theme.createCircleDrawable(dp(80), Theme.getColor(Theme.key_featuredStickers_addButton, resourcesProvider)));
+		topView.addView(circle, LayoutHelper.createFrame(80, 80, Gravity.CENTER_HORIZONTAL, 0, 12, 0, 0));
+
+		final ImageView closeView = new ImageView(context);
+		closeView.setScaleType(ImageView.ScaleType.CENTER);
+		closeView.setImageResource(R.drawable.ic_close_white);
+		closeView.setColorFilter(new PorterDuffColorFilter(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText, resourcesProvider), PorterDuff.Mode.SRC_IN));
+		closeView.setBackground(Theme.createSelectorDrawable(Theme.getColor(Theme.key_listSelector, resourcesProvider)));
+		topView.addView(closeView, LayoutHelper.createFrame(56, 56, Gravity.RIGHT | Gravity.TOP, 0, 0, 0, 0));
+
+
+		LinkSpanDrawable.LinksTextView textView = TextHelper.makeLinkTextView(context, 20, Theme.key_windowBackgroundWhiteBlackText, true, resourcesProvider);
+		textView.setText(getString(R.string.CallInviteViaLinkTitle));
+		textView.setGravity(Gravity.CENTER);
+		linearLayout.addView(textView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER, 32, 16, 32, 8));
+
+		textView = TextHelper.makeLinkTextView(context, 14, Theme.key_windowBackgroundWhiteBlackText, false, resourcesProvider);
+		textView.setText(AndroidUtilities.replaceTags(LocaleController.formatString(R.string.ProfileActionsCallViaLinkDesc, targetUserName)));
+		textView.setGravity(Gravity.CENTER);
+		textView.setMaxWidth(HintView2.cutInFancyHalf(textView.getText(), textView.getPaint()));
+		linearLayout.addView(textView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER, 32, 0, 32, 18));
+
+		ButtonWithCounterView sendButton = new ButtonWithCounterView(context, resourcesProvider);
+		sendButton.setText(getString(R.string.SendInviteLink), false);
+		linearLayout.addView(sendButton, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48, 16, 6, 16, 0));
+
+		b.setCustomView(linearLayout);
+		BottomSheet sheet = b.show();
+
+		int[] request = new int[] { 0 };
+		sheet.setOnDismissListener(() -> {
+			if (request[0] != 0) {
+				ConnectionsManager.getInstance(currentAccount).cancelRequest(request[0], true);
+			}
+		});
+
+		closeView.setOnClickListener(v -> sheet.dismiss());
+
+		sendButton.setOnClickListener(v -> {
+			if (sendButton.isLoading()) return;
+			sendButton.setLoading(true);
+
+			final TL_phone.createConferenceCall req = new TL_phone.createConferenceCall();
+			req.random_id = Utilities.random.nextInt();
+
+			request[0] = ConnectionsManager.getInstance(currentAccount).sendRequest(req, (res, err) -> AndroidUtilities.runOnUIThread(() -> {
+				if (sheet.isDismissed()) return;
+				request[0] = 0;
+
+				if (res instanceof TLRPC.Updates) {
+					TLRPC.Updates updates = (TLRPC.Updates) res;
+					MessagesController.getInstance(currentAccount).putUsers(updates.users, false);
+					MessagesController.getInstance(currentAccount).putChats(updates.chats, false);
+
+					TLRPC.GroupCall groupCall = null;
+					for (TLRPC.TL_updateGroupCall u : findUpdatesAndRemove(updates, TLRPC.TL_updateGroupCall.class)) {
+						groupCall = u.call;
+					}
+					sheet.dismiss();
+					if (groupCall != null) {
+						final String link = groupCall.invite_link;
+						AndroidUtilities.runOnUIThread(() -> done.onDone(link));
+					}
+				} else if (res instanceof TL_phone.groupCall) {
+					final TL_phone.groupCall r = (TL_phone.groupCall) res;
+					MessagesController.getInstance(currentAccount).putUsers(r.users, false);
+					MessagesController.getInstance(currentAccount).putChats(r.chats, false);
+
+					final TL_phone.exportGroupCallInvite req2 = new TL_phone.exportGroupCallInvite();
+					req2.call = new TLRPC.TL_inputGroupCall();
+					req2.call.id = r.call.id;
+					req2.call.access_hash = r.call.access_hash;
+					ConnectionsManager.getInstance(currentAccount).sendRequest(req2, (res2, err2) -> AndroidUtilities.runOnUIThread(() -> {
+						if (res2 instanceof TL_phone.exportedGroupCallInvite) {
+							sheet.dismiss();
+
+							final TL_phone.exportedGroupCallInvite r2 = (TL_phone.exportedGroupCallInvite) res2;
+							AndroidUtilities.runOnUIThread(() -> done.onDone(r2.link));
+						} else {
+							sheet.dismiss();
+						}
+					}));
+				} else {
+					sheet.dismiss();
+				}
+			}));
+		});
+	}
+
 	public static void createCallLink(Context context, int currentAccount, Theme.ResourcesProvider resourceProvider, Runnable done) {
 		final AlertDialog progressDialog = new AlertDialog(context, AlertDialog.ALERT_TYPE_SPINNER);
 		progressDialog.showDelayed(500);

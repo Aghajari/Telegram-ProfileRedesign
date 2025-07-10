@@ -9269,4 +9269,22 @@
     <string name="RecordingTrimText">Audio outside that range will be discarded, and recording will start immediately.</string>
     <string name="MessageAuthorSentBy">Sent by **%s**</string>
     <string name="ChannelOpenDirect">Direct Messages</string>
+    <string name="ProfileActionsMessage">Message</string>
+    <string name="ProfileActionsDiscuss">Discuss</string>
+    <string name="ProfileActionsGift">Gift</string>
+    <string name="ProfileActionsShare">Share</string>
+    <string name="ProfileActionsCall">Call</string>
+    <string name="ProfileActionsVideo">Video</string>
+    <string name="ProfileActionsJoin">Join</string>
+    <string name="ProfileActionsReport">Report</string>
+    <string name="ProfileActionsLeave">Leave</string>
+    <string name="ProfileActionsVoiceChat">Voice Chat</string>
+    <string name="ProfileActionsLiveStream">Live Stream</string>
+    <string name="ProfileActionsAddStory">Add Story</string>
+    <string name="ProfileActionsStop">Stop</string>
+    <string name="ProfileActionsEditPhoto">Set Profile</string>
+    <string name="ProfileActionsEditUsername">Username</string>
+    <string name="ProfileActionsEditInfo">Edit Info</string>
+    <string name="ProfileActionsCallViaLinkDesc">**%1$s** restricts calling them. You can send them an invite link instead.</string>
+    <string name="PersonalChannel">personal channel</string>
 </resources>

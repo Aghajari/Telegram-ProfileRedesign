@@ -14,6 +14,7 @@ import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.ColorFilter;
 import android.graphics.LinearGradient;
 import android.graphics.Matrix;
 import android.graphics.Paint;
@@ -1378,6 +1379,17 @@ public class StarsReactionsSheet extends BottomSheet implements NotificationCent
             for (int i = 0; i < Math.min(visibleCount, particles.size()); ++i) {
                 final Particle p = particles.get(i);
                 p.draw(canvas, color, p.la);
+            }
+            firstDraw = false;
+        }
+
+        public void draw(Canvas canvas, int color, float alpha) {
+            if (bPaintColor != color) {
+                bPaint.setColorFilter(new PorterDuffColorFilter(bPaintColor = color, PorterDuff.Mode.SRC_IN));
+            }
+            for (int i = 0; i < Math.min(visibleCount, particles.size()); ++i) {
+                final Particle p = particles.get(i);
+                p.draw(canvas, color, p.la * alpha);
             }
             firstDraw = false;
         }
